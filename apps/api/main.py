@@ -218,7 +218,7 @@ def messaging_session(body: DeviceSessionRequest, token: Annotated[str, Depends(
         "device_id": body.device_id, "initial_device_display_name": "CipherChat browser",
     }).encode(), headers={"Content-Type": "application/json", "Accept": "application/json"})
     try:
-        with opener.open(request, timeout=8) as upstream:
+        with opener.open(request, timeout=65) as upstream:
             session = MatrixSession.model_validate(json.load(upstream))
     except (HTTPError, URLError, TimeoutError, ValueError):
         raise HTTPException(502, "Could not start an encrypted messaging session.") from None

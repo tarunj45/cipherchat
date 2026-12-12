@@ -7,7 +7,7 @@ Run the [release checks](TESTING.md) against the local stack before connecting a
 | GitHub | One `cipherchat` repository containing this entire folder |
 | Supabase | Account authentication, profiles, username directory, and device revocation records |
 | Vercel | `apps/web` as a Vite project and `apps/api` as a separate FastAPI project |
-| Railway or another persistent Docker host | `infrastructure/synapse` as the Matrix messaging service, with a persistent volume and a dedicated Postgres database |
+| Render Free | `infrastructure/synapse` as the Matrix messaging service. It stores encrypted events in Postgres and encrypted files in Supabase Storage. |
 
 ## 1. Push the repository to GitHub
 
@@ -26,7 +26,7 @@ Check GitHub Actions for the frontend build, API tests, and integrated messaging
 
 ## 2. Provision Supabase
 
-1. Create a Supabase project and save the project URL and publishable key. Apply the migrations from this folder with `supabase link --project-ref YOUR_PROJECT_REF` and `supabase db push --linked`. Review the target name when the CLI prompts for confirmation.
+1. Create a Supabase project and save the project URL and publishable key. Apply the migrations from this folder with `supabase link YOUR_PROJECT_REF` and `supabase db push --remote`. Review the target name when the CLI prompts for confirmation.
 2. Enable Email Auth and configure custom SMTP. Set both the confirmation and magic-link templates to the checked-in `supabase/templates/sign-in.html`, which uses `{{ .Token }}`. Set the OTP length to six, expiry to 300 seconds, and resend delay to at least 60 seconds. Verify the configured abuse limits using staging accounts.
 3. Keep the frontend origin in the Auth site URL. Add an exact allowlist entry for `https://YOUR-WEB-DOMAIN/auth/callback` after setting up Vercel.
 4. Enable the Google provider. Copy Supabase’s Google callback URL into the Google Cloud OAuth client’s authorized redirect URIs. Configure the Google client ID and secret in Supabase. CipherChat asks Google for account identity and profile information.
@@ -36,15 +36,16 @@ Check GitHub Actions for the frontend build, API tests, and integrated messaging
 
 ## 3. Deploy the Matrix messaging service
 
-1. In Railway, import the GitHub repository and set the root directory to `infrastructure/synapse`. Railway detects the Dockerfile there. Attach a volume mounted at `/data`, set the target port to `8008`, and configure `/_matrix/client/versions` as the health-check path. Review platform and database costs before enabling the service.
+1. In Render, create a **Free** Docker web service from the GitHub repository and set its root directory to `infrastructure/synapse`. Keep the Dockerfile path at `./Dockerfile` and configure `/_matrix/client/versions` as the health-check path. Render Free can take about a minute to wake after being idle and discards local files on restarts.
 2. Give the service a stable hostname. Set `MATRIX_SERVER_NAME` to that hostname and `MATRIX_PUBLIC_URL` to its HTTPS origin. Keep the server name unchanged after user identities and rooms have been created.
 3. Generate a random signing secret with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Store the same value as `MATRIX_JWT_SECRET` in the Matrix service and the FastAPI project. Keep it out of client variables and GitHub.
 4. Provision a dedicated UTF-8 PostgreSQL database for Synapse with `C` collation and character type. Use a direct PostgreSQL connection, or a session-compatible connection verified for Synapse. Set `MATRIX_DATABASE_HOST`, `MATRIX_DATABASE_PORT`, `MATRIX_DATABASE_NAME`, `MATRIX_DATABASE_USER`, and `MATRIX_DATABASE_PASSWORD`. Use `verify-full` with a trusted server certificate when your provider supports it. The container uses `require` by default.
-5. Back up the database and the `/data` volume, including its signing key and media. Check `/_matrix/client/versions` and confirm the service starts after a restart with the same data volume.
+5. Create a private Supabase Storage bucket for Matrix ciphertext. Set `MATRIX_S3_BUCKET`, `MATRIX_S3_ENDPOINT`, `MATRIX_S3_REGION`, `MATRIX_S3_ACCESS_KEY_ID`, and `MATRIX_S3_SECRET_ACCESS_KEY`. Use S3 credentials restricted to the staging project. The project's S3 access keys can reach every bucket in that project.
+6. Set `MATRIX_EPHEMERAL_HOST=true` and generate a second independent random value for `MATRIX_INSTANCE_SECRET`. Store it in Render and back it up securely. It preserves the Synapse identity across free-tier restarts. Verify `/_matrix/client/versions` and check that chat history and encrypted files survive a restart.
 
 Use an operator-managed Synapse admin credential if you enable remote revocation or self-service account deletion. The API takes `MATRIX_ADMIN_TOKEN` and may use a separate `MATRIX_ADMIN_URL` for the administrative listener. Restrict that listener to your operators and API when your host supports private networking. Rotate the credential before its Synapse session expires. For account deletion, also set a Supabase server-only admin key as `SUPABASE_ADMIN_KEY` and enable `VITE_ENABLE_ACCOUNT_DELETION=true` after testing with disposable accounts.
 
-[Railway Docker builds](https://docs.railway.com/builds/dockerfiles) · [Railway volumes](https://docs.railway.com/volumes) · [Railway costs](https://docs.railway.com/pricing/plans) · [Synapse Postgres](https://element-hq.github.io/synapse/latest/postgres.html) · [Synapse Admin API](https://element-hq.github.io/synapse/latest/usage/administration/admin_api/)
+[Render Free](https://render.com/docs/free) · [Render Docker hosting](https://render.com/hosting/docker) · [Supabase S3 authentication](https://supabase.com/docs/guides/storage/s3/authentication) · [Synapse Postgres](https://element-hq.github.io/synapse/latest/postgres.html) · [Synapse Admin API](https://element-hq.github.io/synapse/latest/usage/administration/admin_api/)
 
 ## 4. Deploy both Vercel projects
 
@@ -58,6 +59,6 @@ Use an operator-managed Synapse admin credential if you enable remote revocation
 3. Put the exact Vercel production web origin in `WEB_ORIGINS`. Separate preview and production secrets. Add the production OAuth callback to Supabase and redeploy after changing any `VITE_` variable.
 4. Verify `/health` and `/ready` on the API, then run the staging checklist from two independent browser sessions. Verify Android and desktop PWA installation, the production CSP, and service-worker offline fallback before opening public sign-up.
 
-Retain the last known-good Vercel deployments. Back up Supabase and Synapse before schema or homeserver upgrades. Deployment rollback restores application code. Database and volume restores require a coordinated recovery procedure because the services persist different parts of the account and messaging state.
+Retain the last known-good Vercel deployments. Back up the databases, Matrix instance secret, and encrypted files before upgrades. Deployment rollback restores application code. Database and storage restores require a coordinated recovery procedure because the services persist different parts of the account and messaging state.
 
 [Vercel monorepos](https://vercel.com/docs/monorepos) · [FastAPI on Vercel](https://vercel.com/kb/guide/ship-a-fastapi-app-on-vercel)

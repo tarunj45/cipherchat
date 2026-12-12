@@ -38,6 +38,7 @@ jobs:
       - run: python -m unittest discover -s apps/api/tests -v
         env:
           PYTHONPATH: apps/api
+      - run: python -m unittest discover -s infrastructure/synapse -v
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 30
