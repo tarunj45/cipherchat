@@ -10,7 +10,7 @@ async function signIn(page: Page, request: APIRequestContext, username: string) 
   const email = `${username}@cipherchat.invalid`;
   await page.goto('/login');
   await page.getByLabel('Email address').fill(email);
-  await page.getByRole('button', { name: 'Send sign-in code' }).click();
+  await page.getByRole('button', { name: 'Send sign-in email' }).click();
   await expect(page.getByLabel('Sign-in code')).toBeVisible();
   let code: string | undefined;
   await expect.poll(async () => {

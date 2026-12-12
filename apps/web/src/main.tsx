@@ -93,8 +93,10 @@ function Login() {
   function sendCode(address: string) {
     return run(async () => {
       if (!auth) return;
-      const { error } = await auth.signInWithOtp({ email: address });
-      if (error) throw new Error('Could not send a code. Check the address or try again shortly.');
+      const { error } = await auth.signInWithOtp({
+        email: address, options: { emailRedirectTo: `${location.origin}/auth/callback` },
+      });
+      if (error) throw new Error('Could not send a sign-in email. Check the address or try again shortly.');
       setSentTo(address);
       setCode('');
       window.clearInterval(resendTimer);
@@ -123,10 +125,10 @@ function Login() {
               <form onSubmit={(event) => { event.preventDefault(); void sendCode(email().trim()); }}>
                 <label for="email">Email address</label>
                 <input id="email" type="email" autocomplete="email" required value={email()} onInput={(event) => setEmail(event.currentTarget.value)} />
-                <button class="button primary" disabled={busy()}>Send sign-in code</button>
+                <button class="button primary" disabled={busy()}>Send sign-in email</button>
               </form>
             </>}>
-              <p>Enter the six-digit code sent to <strong>{sentTo()}</strong>.</p>
+              <p>Check <strong>{sentTo()}</strong>. Open the sign-in link in this browser, or enter the six-digit code if your email includes one.</p>
               <form onSubmit={(event) => {
                 event.preventDefault();
                 void run(async () => {
@@ -141,7 +143,7 @@ function Login() {
               </form>
               <div class="actions">
                 <button class="text-button" disabled={busy() || resendIn() > 0} onClick={() => sendCode(sentTo())}>
-                  {resendIn() > 0 ? `Resend in ${resendIn()}s` : 'Resend code'}
+                  {resendIn() > 0 ? `Resend in ${resendIn()}s` : 'Resend email'}
                 </button>
                 <button class="text-button" disabled={busy()} onClick={() => { setSentTo(''); setError(''); }}>Change email</button>
               </div>
@@ -170,7 +172,7 @@ function Callback() {
     }
   });
   return <section class="panel"><h1>Sign in</h1><Show when={failed()} fallback={<p role="status">Completing sign-in…</p>}>
-    <p role="alert">Google sign-in could not be completed.</p><A href="/login">Back to sign-in</A>
+    <p role="alert">Sign-in could not be completed. Request a new link or try another sign-in method.</p><A href="/login">Back to sign-in</A>
   </Show></section>;
 }
 

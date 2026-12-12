@@ -1,5 +1,9 @@
 # Deployment and publishing
 
+## Current $0 staging scope
+
+The selected staging setup uses GitHub, Supabase Free, and Vercel Hobby. These services host source control, account data and authentication, and the website and account API. The Matrix service is a separate dependency for conversations and files. Leave the Matrix variables unset unless a homeserver is approved and verified. Supabase's default sign-in email can use a link for staging accounts. Use custom SMTP and the checked-in templates when releasing six-digit codes to the intended audience.
+
 Run the [release checks](TESTING.md) against the local stack before connecting a production branch. Use separate cloud credentials and databases for staging. The commands below are for a new repository and a new set of cloud resources.
 
 | Platform | Deploy or configure |
