@@ -1,0 +1,19 @@
+services:
+  matrix:
+    build: ./infrastructure/synapse
+    environment:
+      MATRIX_SERVER_NAME: ${MATRIX_SERVER_NAME:-localhost}
+      MATRIX_PUBLIC_URL: ${MATRIX_PUBLIC_URL:-http://127.0.0.1:8008/}
+      MATRIX_JWT_SECRET: ${MATRIX_JWT_SECRET:?Set MATRIX_JWT_SECRET in the local .env file}
+    ports:
+      - "127.0.0.1:8008:8008"
+    volumes:
+      - matrix-data:/data
+    healthcheck:
+      test: ["CMD", "python3", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8008/_matrix/client/versions', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  matrix-data:
